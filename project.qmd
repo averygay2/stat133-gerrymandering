@@ -1,6 +1,6 @@
 ---
 title: Your Title Here
-author: Your Name Here
+author: Avery Gay
 format: dashboard
 ---
 

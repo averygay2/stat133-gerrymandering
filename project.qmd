@@ -1,7 +1,10 @@
 ---
 title: "California Gerrymandering: Comparing the 2024 and AB 604 Maps"
 author: Avery Gay
-format: dashboard
+format: 
+  dashboard:
+    theme: flatly
+    scrolling: true
 ---
 
 <!--
@@ -206,7 +209,7 @@ comparison_plot <- ggplot(
   district_comparison,
   aes(x = CDDIST, y = -difference)
 ) +
-  geom_point() +
+  geom_point(color = "blue", size = 2.5) +
   labs(
     title = "How far are the available totals below the official totals?",
     x = "Congressional District",
@@ -244,7 +247,7 @@ closest_plot <- ggplot(
   competitive_races,
   aes(x = reorder(as.factor(CDDIST), margin), y = margin)
 ) +
-  geom_col() +
+  geom_col(fill = "blue") +
   coord_flip() +
   labs(
     title = "The ten closest Democrat–Republican races",
@@ -280,7 +283,7 @@ support_plot <- ggplot(
   support_comparison,
   aes(x = president_dem_percent, y = congress_dem_percent)
 ) +
-  geom_point() +
+  geom_point(color = "blue", size = 2.5) +
   geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
   coord_fixed(xlim = c(0, 100), ylim = c(0, 100)) +
   labs(
@@ -324,6 +327,9 @@ split_plot <- ggplot(
   aes(x = as.factor(CDDIST), y = dem_percent, color = race)
 ) +
   geom_point(size = 3) +
+  scale_color_manual(
+    values = c("Congress" = "blue", "President" = "red")
+  ) +
   geom_hline(yintercept = 50, linetype = "dashed") +
   labs(
     title = "Districts where the two races had different party winners",
@@ -446,14 +452,18 @@ wasted_totals <- tibble(
 
 wasted_plot <- ggplot(
   wasted_totals,
-  aes(x = party, y = wasted_votes)
+  aes(x = party, y = wasted_votes, fill = party)
 ) +
   geom_col() +
+  scale_fill_manual(
+    values = c("Democrats" = "blue", "Republicans" = "red")
+  ) +
   labs(
     title = "Wasted votes by party",
     x = NULL,
     y = "Wasted votes"
-  )
+  ) + theme_minimal() +
+  guides(fill = "none")
 ```
 
 ```{r}
@@ -688,21 +698,87 @@ new_map_plot <- ggplot(new_map_results) +
 
 # Results
 
-In my rerun of the 2024 election, Democrats won 46 seats under AB 604 compared with 43 under the old map, a gain of three seats. The efficiency gap also increased from 9.23 to about 17.9 percentage points favoring Democrats. However, the Republican mean-median score changed from 1.53 to −2.81 percentage points, which suggests a Republican advantage, so the measures did not all move in the same direction. The measures look at different features of the vote distribution, so they can disagree.
+## Row {.flow} {height=90}
+
+::: {.card}
+This dashboard compares the 2024 congressional results with an estimated rerun using California's AB 604 districts.
+:::
+
+## Row {.flow}
 
 ```{r}
-datatable(results_comparison)
+#| content: valuebox
+#| title: "Democratic seats: 2024"
+#| icon: building
+#| color: primary
+list(value = party_summary$dem_seats)
 ```
 
 ```{r}
+#| content: valuebox
+#| title: "Democratic seats: AB 604 estimate"
+#| icon: building
+#| color: primary
+list(value = sum(new_party_votes$winner == "Democrat"))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Estimated Democratic seat gain"
+#| icon: arrow-up
+#| color: light
+list(
+  value = sum(new_party_votes$winner == "Democrat") -
+    party_summary$dem_seats
+)
+```
+
+## Row {height=600}
+
+```{r}
+#| title: "2024 districts"
+#| fig-width: 6
+#| fig-height: 7
 old_map_plot
 ```
 
 ```{r}
+#| title: "AB 604 districts"
+#| fig-width: 6
+#| fig-height: 7
 new_map_plot
 ```
 
-These results suggest the new map increases Democrats’ advantage in seats and the efficiency gap, but this is an estimate using 2024 votes, not a prediction of the next election. I assumed votes were spread across each precinct in proportion to registered voters. Hidden counts were excluded, and 751 known votes could not be allocated. The original data also had differences from official totals. Same-party races and races without a major-party candidate affect the measures too.
+## Row {.flow}
+
+```{r}
+#| title: "Comparing the results"
+results_comparison |>
+  gt() |>
+  cols_label(
+    map = "Map",
+    democratic_seats = "Democratic seats",
+    mean_median_points = "Republican mean–median (pp)",
+    efficiency_gap_points = "Efficiency gap favoring Democrats (pp)"
+  ) |>
+  fmt_number(
+    columns = c(mean_median_points, efficiency_gap_points),
+    decimals = 2
+  )
+```
+
+## Row {.flow}
+
+::: {.card title="What changed?"}
+In my rerun of the 2024 election, Democrats won 46 seats under AB 604 compared with 43 under the old map, a gain of three seats. The efficiency gap also increased from 9.23 to about 17.9 percentage points favoring Democrats. However, the Republican mean-median score changed from 1.53 to −2.81 percentage points, which suggests a Republican advantage, so the measures did not all move in the same direction. The measures look at different features of the vote distribution, so they can disagree.
+:::
+
+## Row {.flow}
+
+::: {.card title="What to keep in mind"}
+These results suggest the new map increases Democrats’ advantage in seats and the efficiency gap, but this is an estimate using 2024 votes, not a prediction of the next election. I assumed votes were spread across each precinct in proportion to registered voters. Hidden counts were excluded, and 751 known votes could not be allocated. Differences from official totals and races without
+candidates from both major parties also affect the results.
+:::
 
 {{< page-code part-6 >}}
 
@@ -726,91 +802,190 @@ The data has limitations: Madera County's counts are incomplete, small precinct 
 | tl_2024_06_cd119.shp | U.S. Census Bureau | One congressional district boundary used for the 2024 comparison. |
 | AB604.shp | California State Assembly | One AB 604 congressional district boundary. |
 
+# Data Cleaning {scrolling="true"}
 
-# Data Cleaning
-
-When I loaded the data, the vote columns were stored as text because some values were `"***"`. These counts were hidden for privacy, so I changed them to `NA` instead of zero and converted the vote columns to numbers. There were 1,974 rows with hidden congressional counts.
-
-I checked the precinct keys and found no missing or repeated values. I also found one row with congressional district code 0. I kept it because it has votes, but I could not confirm which district it belongs to so I saved it to unknown_district in case I want to exclude it from the dataset later. I did not remove any rows, so the dataset still has 25,245 rows and 76 columns.
+## Row {height=160}
 
 ```{r}
-#| title: "Hidden congressional counts"
-masked_counts |>
-  datatable()
+#| content: valuebox
+#| title: "Precinct records"
+#| color: primary
+list(value = nrow(votes_clean))
 ```
 
 ```{r}
-#| title: "Record with district code 0"
+#| content: valuebox
+#| title: "Columns"
+#| color: light
+list(value = ncol(votes_clean))
+```
+
+```{r}
+#| content: valuebox
+#| title: "Records with hidden congressional counts"
+#| color: warning
+list(value = masked_counts$n)
+```
+
+## Row {.flow}
+
+::: {.card title="What I changed"}
+When I loaded the data, the vote columns were stored as text because
+some values were `"***"`. These counts were hidden for privacy, so I
+changed them to `NA` instead of zero and converted the vote columns
+to numbers. No rows were removed.
+:::
+
+## Row {.flow}
+
+::: {.card title="What I checked"}
+I checked the precinct keys and found no missing or repeated values.
+One record had congressional district code 0. I kept it in the cleaned
+data because it contains votes, but excluded it from district-level
+calculations because I could not confirm its district.
+:::
+
+## Row {.flow}
+
+```{r}
+#| title: "The record with an unknown district"
 unknown_district |>
-  datatable()
-```
-
-```{r}
-#| title: "Dataset size: rows and columns"
-tibble(
-  Rows = nrow(votes_clean),
-  Columns = ncol(votes_clean)
-) |>
-  datatable()
+  select(SRPREC_KEY, CDDIST, CNGDEM01, CNGREP01) |>
+  gt() |>
+  cols_label(
+    SRPREC_KEY = "Precinct key",
+    CDDIST = "District code",
+    CNGDEM01 = "Democratic votes",
+    CNGREP01 = "Republican votes"
+  )
 ```
 
 {{< page-code part-2 >}}
 
-# Exploratory Analysis
+# Exploratory Analysis {scrolling="true"}
+
+## Row {height=400}
 
 ```{r}
-#| title: "Comparison with official district totals"
-comparison_plot
+#| title: "Do the precinct sums match official totals?"
+#| fig-width: 10
+#| fig-height: 4
+comparison_plot + labs(title = NULL)
 ```
 
-When I compared my totals to the official results, only District 37 matched exactly. All the other districts had fewer votes. Hidden counts could explain some of the differences, but not all. In Districts 5, 13, 40, 45, 46, 47, and 49, the difference was larger than the total turnout in precincts with hidden counts, so something else is also contributing. I have not confirmed what caused those remaining differences. 
+## Row {.flow}
 
-Each point shows how many votes a district’s summed precinct counts fall below its official total. District 13 had the largest difference, at 815 votes.
+::: {.card}
+Only District 37 matched the official total exactly. All other districts
+had fewer votes. District 13 had the largest difference, at 815 votes.
 
-## Which Democrat–Republican congressional races were closest?
+Hidden counts could explain some differences, but not all. In Districts
+5, 13, 40, 45, 46, 47, and 49, the shortfall exceeded turnout in precincts
+with hidden counts. I have not confirmed the remaining causes.
+:::
+
+## Row {height=480}
 
 ```{r}
-closest_plot
+#| title: "Which Democrat–Republican races were closest?"
+#| fig-width: 10
+#| fig-height: 5
+closest_plot + labs(title = NULL)
 ```
 
-Districts 13 and 45 had the closest Democrat–Republican races, with margins below one percentage point. The next closest was District 27, with a margin of about 2.7 percentage points. These margins use the recorded precinct counts, so hidden counts and other differences from the official totals could affect them. Also, races with two candidates from the same party were excluded.
+## Row {.flow}
 
-## Do districts vote similarly for the President and Congress?
+::: {.card}
+Districts 13 and 45 had the closest races, with margins below one
+percentage point. District 27 was next, at about 2.7 points.
+These rankings use my summed precinct counts, which differ from official
+totals. Same-party races were excluded.
+:::
+
+## Row {height=480}
 
 ```{r}
-support_plot
+#| title: "Do districts vote similarly for president and Congress?"
+#| fig-width: 7
+#| fig-height: 5
+support_plot + labs(title = NULL)
 ```
 
-Districts with more Democratic support for president generally also had more Democratic support for Congress. Most points were close to the dashed line, meaning the two vote shares were similar. The points at 0% and 100% reflect races without a candidate from one of the major parties.
+## Row {.flow}
 
-## Which districts voted for different parties for president and Congress?
+::: {.card}
+Districts with more Democratic support for president generally also
+had more Democratic support for Congress. Most points were near the
+equal-share line. The points at 0% and 100% reflect races without
+a candidate from one of the major parties.
+:::
+
+## Row {height=400}
 
 ```{r}
-split_plot
+#| title: "Which districts had different party winners?"
+#| fig-width: 9
+#| fig-height: 4
+split_plot + labs(title = NULL)
 ```
 
-Only two districts voted for different parties for president and Congress: Districts 9 and 13 both voted Republican for president but Democratic for Congress. District 13’s congressional result was especially close to 50%. The data for this visualization is from my summed precinct counts, not the offical total on the Excel file, which may have affected District 13's outcome.
+## Row {.flow}
 
- These are district-level results, so the graph does not tell us how individual people voted.
-
+::: {.card}
+In my data, Districts 9 and 13 voted Republican for president but
+Democratic for Congress. District 13's congressional result was
+especially close, and its precinct totals differed from official results.
+These district-level results do not tell us how individual people voted.
+:::
 
 {{< page-code part-3 >}}
 
-# Partisan Advantage
+# Partisan Advantage {scrolling="true"}
 
 These calculations use the available congressional vote counts. Hidden counts are excluded from the sums, and the district 0 record is not assigned to a district. Two-party vote shares include only Democratic and Republican votes (not independent, etc).
 
+## Row {height=160}
+
 ```{r}
-#| title: "Seats and two-party vote shares"
-party_summary |>
-  gt() |>
-  fmt_number(
-    columns = c(dem_vote_percent, rep_vote_percent),
-    decimals = 2
-  )
+#| content: valuebox
+#| title: "Democratic seats"
+#| color: blue
+list(value = party_summary$dem_seats)
 ```
 
-Using the available counts, Democrats won 43 seats with 60.66% of the two-party vote, while Republicans won 9 seats with 39.34%. Democrats won about 82.7% of the seats, which was higher than their share of the vote.
+```{r}
+#| content: valuebox
+#| title: "Republican seats"
+#| color: red
+list(value = party_summary$rep_seats)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Democratic two-party vote"
+#| color: blue
+list(
+  value = paste0(round(party_summary$dem_vote_percent, 2), "%")
+)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Republican two-party vote"
+#| color: red
+list(
+  value = paste0(round(party_summary$rep_vote_percent, 2), "%")
+)
+```
+## Row {.flow}
+
+::: {.card}
+Democrats won 43 seats with 60.66% of the two-party vote, while
+Republicans won 9 seats with 39.34%. Democrats won about 82.7%
+of the seats, which was higher than their share of the vote.
+:::
+
+## Row {.flow}
 
 ```{r}
 #| title: "Measures of partisan advantage"
@@ -819,20 +994,43 @@ advantage_summary |>
   fmt_number(columns = value, decimals = 2)
 ```
 
+## Row {height=400}
 
 ```{r}
-share_plot
+#| title: "Republican district vote shares"
+#| fig-width: 9
+#| fig-height: 4
+share_plot + labs(title = NULL)
 ```
 
-The average Republican district vote share was 38.47%, and the median was 36.93%. Subtracting the median from the mean gave a mean-median score of 1.53 percentage points. Most districts had Republican vote shares below 50%.
+## Row {.flow}
+
+::: {.card}
+The average Republican district vote share was 38.47%, and the
+median was 36.93%. Subtracting the median from the mean gave a
+mean-median score of 1.53 percentage points. Most districts had
+Republican vote shares below 50%.
+:::
+
+## Row {height=400}
 
 ```{r}
-wasted_plot
+#| title: "Wasted votes by party"
+#| fig-width: 9
+#| fig-height: 4
+wasted_plot + labs(title = NULL)
 ```
 
-Republicans had more wasted votes than Democrats. The efficiency gap was 9.23 percentage points favoring Democrats under the formula I used. This compares the difference in wasted votes with the total two-party vote.
+## Row {.flow}
+
+::: {.card}
+Republicans had more wasted votes than Democrats. The efficiency
+gap was 9.23 percentage points favoring Democrats under my formula:
+Republican wasted votes minus Democratic wasted votes, divided by
+the total two-party vote.
 
 These results use the available counts, so hidden votes and the district-0 record are excluded. Same-party races and races without a Republican candidate also affect the scores. These measures describe the results, but they do not show that district boundaries alone caused the advantage.
+:::
 
 {{< page-code part-4 >}}
 
@@ -842,14 +1040,58 @@ I used Approach B to divide each precinct’s votes among blocks based on their 
 
 The allocation kept the known votes from matched precincts, apart from tiny rounding differences. However, 316 Democratic votes and 435 Republican votes could not be allocated because their precincts did not match the block file. Hidden counts were not included because their values were unknown.
 
+## Row {height=500}
+
 ```{r}
 #| title: "Estimated votes under the new map"
-datatable(new_district_totals)
+datatable(
+  new_district_totals,
+  rownames = FALSE,
+  colnames = c(
+    "District", "Democratic votes",
+    "Republican votes", "Independent votes"
+  ),
+  options = list(pageLength = 10)
+) |>
+  formatRound(
+    columns = c("dem_votes", "rep_votes", "independent_votes"),
+    digits = 1
+  )
+```
+
+## Row {height=160}
+
+```{r}
+#| content: valuebox
+#| title: "Unallocated Democratic votes"
+#| color: blue
+list(value = unmatched_vote_totals$dem_votes)
 ```
 
 ```{r}
-#| title: "Known votes that weren't allocated"
-datatable(before_allocation - after_allocation)
+#| content: valuebox
+#| title: "Unallocated Republican votes"
+#| color: red
+list(value = unmatched_vote_totals$rep_votes)
 ```
+
+## Row {.flow}
+
+```{r}
+#| title: "Known votes left out of the new districts"
+(before_allocation - after_allocation) |>
+  gt() |>
+  cols_label(
+    dem_votes = "Democratic votes",
+    rep_votes = "Republican votes",
+    independent_votes = "Independent votes"
+  ) |>
+  fmt_number(decimals = 3)
+```
+
+::: {.card}
+After allocation, the totals were about 316 Democratic votes and
+435 Republican votes lower than before. These were the known votes from precincts that did not match the block file.
+:::
 
 {{< page-code part-5 >}}
